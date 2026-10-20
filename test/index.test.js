@@ -75,29 +75,25 @@ test('defaults prompt rewrites to a compact output budget', async () => {
   assert.equal(result.value.maxOutputTokens, 1024)
 })
 
-test('persists custom instructions and injects them into the system prompt', async () => {
+test('persists custom instructions through DSH 0.2 settings and updates the system prompt', async () => {
   const routes = new Map()
   let stored = { customInstructions: '' }
   let promptSection
-  const watchers = new Set()
+  const config = {
+    customInstructions: { get: () => stored.customInstructions },
+  }
+  let settingsChanged
+  let promptChanges = 0
   const ctx = {
+    fiber: { entry: { options: { id: 'custom-plugin-entry' } } },
     credentials: { resolve: async () => null },
     llm: { listProviders: () => [] },
     settings: {
-      register(ns) {
-        assert.equal(ns, 'prompt-optimize-personalization')
-        return {
-          get: () => stored,
-          watch(callback) {
-            watchers.add(callback)
-            return () => watchers.delete(callback)
-          },
-          async replace(next) {
-            const previous = stored
-            stored = next
-            for (const callback of watchers) await callback(next, previous)
-          },
-        }
+      configure() { return () => {} },
+      async update(ns, next) {
+        assert.equal(ns, 'custom-plugin-entry')
+        stored = next
+        settingsChanged(ns)
       },
     },
     systemPrompt: {
@@ -106,7 +102,14 @@ test('persists custom instructions and injects them into the system prompt', asy
         return () => {}
       },
     },
-    emit() {},
+    on(event, callback) {
+      assert.equal(event, 'settings/document-updated')
+      settingsChanged = callback
+    },
+    emit(event) {
+      assert.equal(event, 'system-prompt/change')
+      promptChanges += 1
+    },
     effect(register) {
       register()
     },
@@ -118,13 +121,7 @@ test('persists custom instructions and injects them into the system prompt', asy
     },
   }
 
-  apply(ctx, {
-    provider: 'deepseek-official',
-    model: 'deepseek-v4-flash',
-    maxInputChars: 24_000,
-    maxOutputTokens: 1024,
-    temperature: 0.3,
-  })
+  apply(ctx, config)
 
   const put = createRequest({ customInstructions: '优先使用中文。\r\n完成后运行测试。' })
   put.method = 'PUT'
@@ -134,6 +131,7 @@ test('persists custom instructions and injects them into the system prompt', asy
 
   assert.equal(putResponse.status, 200)
   assert.equal(stored.customInstructions, '优先使用中文。\n完成后运行测试。')
+  assert.equal(promptChanges, 1)
   assert.equal(promptSection.name, 'prompt-optimize:custom-instructions')
   assert.match(promptSection.text(), /# Custom Instructions/)
   assert.match(promptSection.text(), /优先使用中文。\n完成后运行测试。/)
@@ -144,6 +142,13 @@ test('persists custom instructions and injects them into the system prompt', asy
   await routes.get('/api/prompt-optimize/personalization')(get, getResponse)
   await getResponse.completed
   assert.deepEqual(JSON.parse(getResponse.body), stored)
+
+  const clear = createRequest({ customInstructions: '' })
+  clear.method = 'PUT'
+  const clearResponse = createResponse()
+  await routes.get('/api/prompt-optimize/personalization')(clear, clearResponse)
+  assert.equal(clearResponse.status, 200)
+  assert.equal(promptSection.text(), '')
 })
 
 test('returns balance and cost periods for the configured DeepSeek API key', async () => {

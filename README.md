@@ -7,7 +7,7 @@ DeepSeek Harness (DSH) Web 插件：提供 **提示词优化**、**个性化自�
 ## 个性化自定义指令
 
 - 在“设置 → 个性化”中编辑此主机的自定义指令
-- 保存到 DSH 的主机设置文件，刷新或重启后仍然保留
+- 保存到 DSH 的 profile 插件配置，刷新或重启后仍然保留
 - 保存后实时生效，从下一次 AI 请求开始注入所有任务的系统上下文
 - 支持清空并保存，以停用自定义指令
 
@@ -54,7 +54,22 @@ DEEPSEEK_PLATFORM_TOKEN=<Usage 页面请求中 Authorization 的 Bearer 值>
 
 ## 安装
 
-需要已安装 [DSH](https://github.com/deepseek-ai) / `npx @deepseek-ai/dsh`，且 `pnpm` 在 `PATH` 中。
+`0.8.1` 已适配 [DSH](https://github.com/deepseek-ai/deepseek-harness) `0.2.1-rc.2`，需 Node.js 22 及以上，且 `pnpm` 在 `PATH` 中。
+
+### 从 0.8.0 升级
+
+先停止正在运行的 DSH Web，然后卸载旧插件并从更新后的源码重新安装：
+
+```sh
+dsh plugin --profile web remove dsh-prompt-optimize
+# 使用本机更新后的仓库绝对路径
+dsh plugin --profile web add "file:D:/work/Ai/dsh-prompt-optimize"
+npx @deepseek-ai/dsh@0.2.1-rc.2 web
+```
+
+在“设置 → 插件”确认版本为 `0.8.1`，再刷新浏览器。GitHub/npm 安装方式需等对应渠道发布新版本后才能更新。
+
+新版 DSH 改用了 profile 配置保存设置。若升级后自定义指令为空，可从 DSH 主目录下的 `settings.yaml` 或 `settings.yaml.imported` 找到 `prompt-optimize-personalization.customInstructions`，复制回“设置 → 个性化”并保存。
 
 ### 从 GitHub（推荐发布后）
 
