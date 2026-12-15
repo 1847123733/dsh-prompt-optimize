@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
 import test from 'node:test'
+import { Context } from '@deepseek-ai/cordis'
+import { LlmAdapter, LlmRuntime } from '@deepseek-ai/dsh-llm'
 
 import { apply, Config } from '../lib/index.js'
 
@@ -31,24 +33,33 @@ function createResponse() {
   }
 }
 
-test('disables reasoning for the DeepSeek prompt rewrite call', async () => {
+test('sends a one-shot user input with reasoning disabled to DeepSeek', async () => {
   let handler
   let options
+  class TestAdapter extends LlmAdapter {
+    async resolveModel(provider, model) {
+      return {
+        provider, id: model, name: model,
+        reasoning: { efforts: [{ id: 'off', name: 'Off' }] },
+      }
+    }
+
+    async *stream(received) {
+      options = received
+      yield { type: 'text-delta', text: '优化结果' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    }
+  }
+  const llm = new LlmRuntime(new Context())
+  llm.registerAdapter(['deepseek-official'], new TestAdapter())
   const ctx = {
-    llm: {
-      listProviders: () => [{ id: 'deepseek-official' }],
-      async *stream(received) {
-        options = received
-        yield { type: 'text-delta', text: '优化结果' }
-        yield { type: 'finish', reason: { kind: 'stop' } }
-      },
-    },
+    llm,
     effect(register) {
       register()
     },
     webServer: {
       register(route) {
-        handler = route.handler
+        if (route.path === '/api/prompt-optimize') handler = route.handler
       },
     },
   }
@@ -65,8 +76,13 @@ test('disables reasoning for the DeepSeek prompt rewrite call', async () => {
   await handler(createRequest({ text: '写一个登录页' }), res)
   await res.completed
 
-  assert.equal(res.status, 200)
+  assert.equal(res.status, 200, res.body)
+  assert.equal(JSON.parse(res.body).text, '优化结果')
   assert.equal(options.reasoningEffort, 'off')
+  assert.deepEqual(options.messages, [{
+    role: 'user',
+    content: [{ type: 'text', text: '请优化以下提示词：\n\n写一个登录页' }],
+  }])
 })
 
 test('defaults prompt rewrites to a compact output budget', async () => {
@@ -75,7 +91,7 @@ test('defaults prompt rewrites to a compact output budget', async () => {
   assert.equal(result.value.maxOutputTokens, 1024)
 })
 
-test('persists custom instructions through DSH 0.2 settings and updates the system prompt', async () => {
+test('persists custom instructions through DSH settings and updates the system prompt', async () => {
   const routes = new Map()
   let stored = { customInstructions: '' }
   let promptSection

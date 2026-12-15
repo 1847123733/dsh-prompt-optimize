@@ -54,27 +54,30 @@ DEEPSEEK_PLATFORM_TOKEN=<Usage 页面请求中 Authorization 的 Bearer 值>
 
 ## 安装
 
-`0.8.1` 已适配 [DSH](https://github.com/deepseek-ai/deepseek-harness) `0.2.1-rc.2`，需 Node.js 22 及以上，且 `pnpm` 在 `PATH` 中。
+`0.9.0` 适配 [DSH](https://github.com/deepseek-ai/deepseek-harness) `0.3.0-rc.2`。仍在使用 DSH 0.2 的用户请保留插件 `0.8.1`。
 
-### 从 0.8.0 升级
+### 桌面版从 0.8.1 升级
 
-先停止正在运行的 DSH Web，然后卸载旧插件并从更新后的源码重新安装：
+1. 如果设置了个性化指令，先复制一份备用。在「插件」中卸载旧版 `dsh-prompt-optimize`。
+2. 选择「添加插件 → 安装第三方插件」，输入新版源码目录的绝对路径，例如 `D:/work/Ai/dsh-prompt-optimize`。
+3. 按提示完成安装并重启桌面版，确认插件版本为 `0.9.0`，输入框右侧出现优化按钮。
+
+GitHub 和 npm 渠道需等新版发布后才能安装。桌面版使用 `desktop` 配置，在 `web` 中安装不会更新桌面版。
+
+### Web 版从 0.8.1 升级
+
+DSH `0.3.0-rc.2` CLI 要求 Node.js `^24.22.3 || >=26.13.1`，并需将 `pnpm` 加入 `PATH`。先停止正在运行的 DSH Web，再使用本机源码目录安装。
 
 ```sh
-dsh plugin --profile web remove dsh-prompt-optimize
-# 使用本机更新后的仓库绝对路径
-dsh plugin --profile web add "file:D:/work/Ai/dsh-prompt-optimize"
-npx @deepseek-ai/dsh@0.2.1-rc.2 web
+npx @deepseek-ai/dsh@0.3.0-rc.2 plugin --profile web remove dsh-prompt-optimize
+npx @deepseek-ai/dsh@0.3.0-rc.2 plugin --profile web add "file:D:/work/Ai/dsh-prompt-optimize"
+npx @deepseek-ai/dsh@0.3.0-rc.2 web
 ```
-
-在“设置 → 插件”确认版本为 `0.8.1`，再刷新浏览器。GitHub/npm 安装方式需等对应渠道发布新版本后才能更新。
-
-新版 DSH 改用了 profile 配置保存设置。若升级后自定义指令为空，可从 DSH 主目录下的 `settings.yaml` 或 `settings.yaml.imported` 找到 `prompt-optimize-personalization.customInstructions`，复制回“设置 → 个性化”并保存。
 
 ### 从 GitHub（推荐发布后）
 
 ```sh
-dsh plugin --profile web add "github:184712373/dsh-prompt-optimize"
+dsh plugin --profile web add "github:1847123733/dsh-prompt-optimize"
 ```
 
 
